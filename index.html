@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChainGuard — AI + IoT + Blockchain Cold-Chain Monitor</title>
+<style>
+:root{--bg:#0b1120;--panel:#111a2e;--panel2:#0f172a;--border:#1f2a44;--text:#e2e8f0;--muted:#94a3b8;--cyan:#22d3ee;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--purple:#a78bfa;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:#0d1528;position:sticky;top:0;z-index:5}
+h1{font-size:20px;margin:0} h1 span{color:var(--cyan)}
+.sub{color:var(--muted);font-size:12.5px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#1e293b;color:var(--text);border:1px solid #334155;border-radius:8px;padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+button:hover{border-color:var(--cyan)}
+button.danger{border-color:#7f1d1d;background:#2a1215} button.danger:hover{border-color:var(--red)}
+button.primary{background:#0e3a46;border-color:#155e75}
+.pill{padding:5px 12px;border-radius:999px;font-weight:600;font-size:12.5px}
+.pill.ok{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.4)}
+.pill.bad{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.5);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.55}}
+main{padding:16px 20px;display:grid;gap:16px;max-width:1500px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.kpi .v{font-size:22px;font-weight:700} .kpi .l{color:var(--muted);font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;min-width:0}
+.panel h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px}
+.tag.iot{background:rgba(34,211,238,.15);color:var(--cyan)} .tag.ai{background:rgba(245,158,11,.15);color:var(--amber)} .tag.bc{background:rgba(167,139,250,.15);color:var(--purple)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.devices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.dev{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;transition:border-color .3s}
+.dev.alert{border-color:var(--red);box-shadow:0 0 0 1px rgba(239,68,68,.3)}
+.dev .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.dev .name{font-weight:700} .dev .meta{color:var(--muted);font-size:12px}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.b-IN_TRANSIT{background:rgba(34,197,94,.15);color:var(--green)}
+.b-AT_RISK{background:rgba(245,158,11,.18);color:var(--amber)}
+.b-REJECTED{background:rgba(239,68,68,.18);color:var(--red)}
+.readings{display:flex;gap:16px;margin:8px 0 2px;align-items:baseline;flex-wrap:wrap}
+.temp{font-size:28px;font-weight:700}
+.small{font-size:12px;color:var(--muted)}
+.red{color:var(--red)} .amber{color:var(--amber)} .green{color:var(--green)}
+canvas{width:100%;height:110px;display:block;background:#0a1222;border-radius:8px;margin-top:6px}
+.dev .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px;border-bottom:1px solid var(--border);vertical-align:middle} th{color:var(--muted);font-weight:600;font-size:12px}
+.bar{position:relative;height:8px;background:#1e293b;border-radius:4px;width:100px;display:inline-block;vertical-align:middle;margin-right:6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}
+.log{font-family:Consolas,monospace;font-size:12px;background:#0a1222;border-radius:8px;padding:8px;height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.log div{padding:1px 0}
+.ev-TemperatureBreach,.ev-ShipmentRejected{color:var(--red)} .ev-AIAnomalyFlagged{color:var(--amber)} .ev-RiskCleared,.ev-ShipmentRegistered{color:var(--green)}
+.l-warn{color:var(--amber)} .l-ok{color:var(--green)} .l-bad{color:var(--red)} .l-muted{color:var(--muted)}
+.chainstrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;position:relative}
+.block{flex:0 0 190px;background:var(--panel2);border:1px solid #3b3366;border-radius:10px;padding:9px;font-size:11.5px;cursor:pointer;position:relative}
+.block .h{font-weight:700;font-size:13px;color:var(--purple);display:flex;justify-content:space-between}
+.block code{font-family:Consolas,monospace;color:#cbd5e1}
+.block.sel{outline:2px solid var(--cyan)}
+.block.invalid{border-color:var(--red);background:#2a1215} .block.invalid .h{color:var(--red)}
+.block.orphan{border-color:var(--amber);background:#2a2110} .block.orphan .h{color:var(--amber)}
+.detail{background:var(--panel2);border-radius:10px;padding:10px;font-size:12.5px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:3px 10px;font-family:Consolas,monospace;font-size:12px;word-break:break-all}
+.kv span:nth-child(odd){color:var(--muted)}
+.chainmsg{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#1a1530;border:1px solid #3b3366;font-size:13px;display:none}
+.flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.flow .n{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px 9px}
+.flow .a{color:var(--muted)}
+.txscroll{max-height:230px;overflow:auto;margin-top:8px}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.devices,.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Chain<span>Guard</span> — Smart Cold-Chain Monitor</h1>
+    <div class="sub">IoT sensors &rarr; AI anomaly detection &rarr; Blockchain smart contract &amp; immutable ledger</div>
+  </div>
+  <div class="controls">
+    <span id="chainPill" class="pill ok">Chain VALID</span>
+    <button id="btnPause" class="primary">Pause</button>
+    <button id="btnReset">Reset</button>
+  </div>
+</header>
+
+<main>
+  <section class="kpis">
+    <div class="kpi"><div class="v">3</div><div class="l">IoT devices online</div></div>
+    <div class="kpi"><div class="v" id="kRead">0</div><div class="l">Sensor readings</div></div>
+    <div class="kpi"><div class="v" id="kBlocks">1</div><div class="l">Blocks mined</div></div>
+    <div class="kpi"><div class="v" id="kPending">0</div><div class="l">Pending transactions</div></div>
+    <div class="kpi"><div class="v" id="kAlerts">0</div><div class="l">AI anomaly alerts</div></div>
+    <div class="kpi"><div class="v" id="kViol">0</div><div class="l">Contract breaches</div></div>
+  </section>
+
+  <section class="panel">
+    <h2><span class="tag iot">LAYER 1 · IoT</span> Sensor nodes <span class="small">(simulated ESP32 + DHT22 temp/humidity + door switch + GPS, publishing over MQTT every 1 s)</span></h2>
+    <div class="devices" id="devices"></div>
+  </section>
+
+  <section class="row">
+    <div class="panel">
+      <h2><span class="tag ai">LAYER 2 · AI</span> Isolation Forest anomaly detection + trend forecasting</h2>
+      <div class="small" id="modelInfo">Training model…</div>
+      <table style="margin-top:8px"><thead><tr><th>Device</th><th>Anomaly score</th><th>AI verdict</th><th>Forecast (+15 s)</th><th>Spoilage risk</th></tr></thead><tbody id="aiBody"></tbody></table>
+      <div class="small" style="margin:10px 0 4px">AI insights</div>
+      <div class="log" id="aiLog" style="height:140px"></div>
+    </div>
+    <div class="panel">
+      <h2><span class="tag bc">LAYER 3 · SMART CONTRACT</span> ColdChain.sol <span class="small">(rules executed on every reading)</span></h2>
+      <table><thead><tr><th>Shipment</th><th>Product</th><th>Safe range</th><th>Breaches</th><th>Status</th></tr></thead><tbody id="scBody"></tbody></table>
+      <div class="small" style="margin:10px 0 4px">Contract events (written to the blockchain)</div>
+      <div class="log" id="evLog" style="height:180px"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2><span class="tag bc">LAYER 3 · BLOCKCHAIN</span> Ledger <span class="small">SHA-256 · Proof-of-Work (difficulty 3) · Merkle root · new block every 5 s</span>
+      <span style="flex:1"></span>
+      <button id="btnMine">Mine now</button>
+      <button id="btnValidate">Validate chain</button>
+      <button id="btnTamper" class="danger">Tamper with a reading</button>
+      <button id="btnRemine" class="danger">Attacker re-mines block</button>
+      <button id="btnUndo">Undo tampering</button>
+    </h2>
+    <div class="chainmsg" id="chainMsg"></div>
+    <div class="chainstrip" id="chain"></div>
+    <div class="detail" id="detail"></div>
+  </section>
+
+  <section class="row">
+    <div class="panel">
+      <h2>MQTT message feed <span class="small">topic coldchain/&lt;device&gt;/telemetry</span></h2>
+      <div class="log" id="mqttLog"></div>
+    </div>
+    <div class="panel">
+      <h2>System architecture</h2>
+      <div class="flow">
+        <div class="n">IoT sensors<br><span class="small">temp · humidity · door · GPS</span></div><span class="a">&rarr; MQTT &rarr;</span>
+        <div class="n">Gateway</div><span class="a">&rarr;</span>
+        <div class="n">AI model<br><span class="small">Isolation Forest</span></div><span class="a">&rarr;</span>
+        <div class="n">Smart contract<br><span class="small">rules + events</span></div><span class="a">&rarr;</span>
+        <div class="n">Blockchain<br><span class="small">immutable ledger</span></div>
+      </div>
+      <p class="small" style="margin-top:12px">
+        <b>IoT</b> nodes in each truck stream sensor data. The <b>AI</b> model (unsupervised Isolation Forest trained only on normal data)
+        scores every reading and forecasts the temperature trend, warning <i>before</i> the safe limit is crossed.
+        Every reading and AI verdict goes to the <b>smart contract</b>, which counts breaches and automatically rejects a shipment after
+        5 breaches. All transactions are grouped into <b>blocks</b> (Merkle root + SHA-256 + proof-of-work) linked by hashes, so nobody — not even the
+        transporter — can secretly edit the temperature history.
+      </p>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ======================= Utilities =======================
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const short = h => h.slice(0, 12) + '…';
+const fmtTime = ts => new Date(ts).toLocaleTimeString();
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+// ======================= SHA-256 (pure JS, synchronous) =======================
+const SHA_K = [
+0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const encoder = new TextEncoder();
+function sha256(str) {
+  const bytes = encoder.encode(str), l = bytes.length;
+  const total = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 4, (l * 8) >>> 0); dv.setUint32(total - 8, Math.floor(l * 8 / 4294967296));
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const W = new Int32Array(64);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getInt32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = W[i - 15], b = W[i - 2];
+      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
+      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + SHA_K[i] + W[i]) | 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+// ======================= Blockchain =======================
+const DIFFICULTY = 3, PREFIX = '0'.repeat(DIFFICULTY), BLOCK_EVERY = 5, TICK_MS = 1000;
+
+function merkleRoot(txs) {
+  if (!txs.length) return sha256('');
+  let level = txs.map(t => sha256(JSON.stringify(t)));
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) next.push(sha256(level[i] + (level[i + 1] ?? level[i])));
+    level = next;
+  }
+  return level[0];
+}
+const headerStr = (index, ts, merkle, prev, nonce) => `${index}|${ts}|${merkle}|${prev}|${nonce}`;
+function proofOfWork(index, ts, merkle, prev) {
+  let nonce = 0, hash;
+  do { hash = sha256(headerStr(index, ts, merkle, prev, nonce)); nonce++; } while (!hash.startsWith(PREFIX));
+  return { nonce: nonce - 1, hash };
+}
+
+class Blockchain {
+  constructor() {
+    this.chain = []; this.pending = [];
+    this.chain.push(this.createBlock(0, [{ type: 'GENESIS', msg: 'ColdChain network started', ts: Date.now() }], '0'.repeat(64)));
+  }
+  createBlock(index, txs, prevHash) {
+    const timestamp = Date.now(), t0 = performance.now();
+    const merkle = merkleRoot(txs);
+    const { nonce, hash } = proofOfWork(index, timestamp, merkle, prevHash);
+    return { index, timestamp, txs, merkleRoot: merkle, prevHash, nonce, hash, mineMs: performance.now() - t0 };
+  }
+  addTx(tx) { this.pending.push(tx); }
+  minePending() {
+    if (!this.pending.length) return null;
+    const last = this.chain[this.chain.length - 1];
+    const block = this.createBlock(last.index + 1, this.pending.splice(0), last.hash);
+    this.chain.push(block);
+    return block;
+  }
+  validate() {
+    const results = []; let broken = false, firstBad = null;
+    this.chain.forEach((b, i) => {
+      const reasons = [];
+      if (merkleRoot(b.txs) !== b.merkleRoot) reasons.push('Merkle root mismatch — transaction data was altered');
+      const recomputed = sha256(headerStr(b.index, b.timestamp, b.merkleRoot, b.prevHash, b.nonce));
+      if (recomputed !== b.hash) reasons.push('Stored hash ≠ recomputed hash');
+      if (!b.hash.startsWith(PREFIX)) reasons.push('Proof-of-work invalid');
+      if (i > 0 && b.prevHash !== this.chain[i - 1].hash) reasons.push(`prevHash does not match hash of Block #${i - 1}`);
+      let status = 'valid';
+      if (reasons.length) { status = 'invalid'; if (!broken) firstBad = i; broken = true; }
+      else if (broken) status = 'orphan';
+      results.push({ status, reasons, recomputed });
+    });
+    return { valid: !broken, firstBad, results };
+  }
+}
+
+// ======================= Smart Contract (mirrors ColdChain.sol) =======================
+class ColdChainContract {
+  constructor(chain) { this.chain = chain; this.shipments = {}; this.events = []; this.MAX_VIOLATIONS = 5; this.version = 0; }
+  emit(event, data) {
+    const ev = { type: 'EVENT', event, ...data, ts: Date.now() };
+    this.events.unshift(ev); if (this.events.length > 60) this.events.pop();
+    this.chain.addTx(ev); this.version++;
+  }
+  registerShipment(d) {
+    this.shipments[d.id] = { id: d.id, product: d.product, min: d.min, max: d.max, violations: 0, status: 'IN_TRANSIT', readings: 0 };
+    this.emit('ShipmentRegistered', { shipment: d.id, product: d.product, safeRange: `${d.min}..${d.max}°C` });
+  }
+  logReading(r) {
+    const s = this.shipments[r.device];
+    s.readings++;
+    this.chain.addTx({ type: 'READING', ...r });
+    if (s.status === 'REJECTED') return { breach: false };
+    const breach = r.temp < s.min || r.temp > s.max;
+    if (breach) {
+      s.violations++;
+      this.emit('TemperatureBreach', { shipment: s.id, temp: r.temp, violations: s.violations });
+      if (s.violations >= this.MAX_VIOLATIONS) {
+        s.status = 'REJECTED';
+        this.emit('ShipmentRejected', { shipment: s.id, reason: `${s.violations} temperature breaches` });
+      }
+    }
+    return { breach };
+  }
+  flagAnomaly(id, aiScore) {
+    const s = this.shipments[id];
+    if (s.status === 'IN_TRANSIT') { s.status = 'AT_RISK'; this.emit('AIAnomalyFlagged', { shipment: id, aiScore }); }
+  }
+  clearRisk(id) {
+    const s = this.shipments[id];
+    if (s.status === 'AT_RISK') { s.status = 'IN_TRANSIT'; this.emit('RiskCleared', { shipment: id }); }
+  }
+}
+
+// ======================= IoT devices (simulated) =======================
+const DEVICE_DEFS = [
+  { id: 'TRK-A', name: 'Vaccine Truck A',     product: 'Vaccines',       setpoint: 5,   min: 2,   max: 8,   humBase: 45, route: 'Pune → Mumbai',       lat: 18.5204, lng: 73.8567 },
+  { id: 'TRK-B', name: 'Pharma Truck B',      product: 'Antibiotics',    setpoint: 20,  min: 15,  max: 25,  humBase: 50, route: 'Delhi → Jaipur',      lat: 28.6139, lng: 77.2090 },
+  { id: 'TRK-C', name: 'Frozen Food Truck C', product: 'Frozen seafood', setpoint: -18, min: -22, max: -15, humBase: 60, route: 'Chennai → Bengaluru', lat: 13.0827, lng: 80.2707 },
+];
+const defOf = id => DEVICE_DEFS.find(d => d.id === id);
+
+function makeDevice(def) {
+  return { ...def, temp: def.setpoint + gauss() * 0.3, prevTemp: def.setpoint, hum: def.humBase, door: false,
+    faultTicks: 0, doorTicks: 0, history: [], seq: 0, score: 0, anomStreak: 0, normStreak: 0, flagged: false, flagTick: 0, leadReported: true };
+}
+// physical model of the refrigerated container
+function stepPhysics(d) {
+  d.prevTemp = d.temp;
+  let drift = 0;
+  if (d.faultTicks > 0) { drift += 0.6; d.faultTicks--; }                    // compressor failure → warming
+  if (d.doorTicks > 0) { drift += 0.7; d.hum += 5; d.doorTicks--; d.door = true; } else d.door = false;
+  d.temp = d.temp + 0.1 * (d.setpoint - d.temp) + drift + gauss() * 0.15;   // thermostat pulls back to setpoint
+  d.hum = clamp(d.hum + 0.2 * (d.humBase - d.hum) + gauss() * 1.0, 5, 99);
+  d.lat += 0.0004 + gauss() * 0.0001; d.lng += gauss() * 0.0002;
+}
+// features fed to the AI model
+const features = d => [d.temp - d.setpoint, d.hum - d.humBase, d.temp - d.prevTemp];
+
+// ======================= AI: Isolation Forest =======================
+function cFactor(n) { if (n <= 1) return 0; if (n === 2) return 1; return 2 * (Math.log(n - 1) + 0.5772156649) - 2 * (n - 1) / n; }
+function buildTree(X, depth, maxDepth) {
+  if (depth >= maxDepth || X.length <= 1) return { size: X.length };
+  const dims = [0, 1, 2].sort(() => Math.random() - 0.5);
+  for (const q of dims) {
+    let mn = Infinity, mx = -Infinity;
+    for (const x of X) { if (x[q] < mn) mn = x[q]; if (x[q] > mx) mx = x[q]; }
+    if (mx > mn) {
+      const p = mn + Math.random() * (mx - mn), L = [], R = [];
+      for (const x of X) (x[q] < p ? L : R).push(x);
+      return { q, p, mn, mx, left: buildTree(L, depth + 1, maxDepth), right: buildTree(R, depth + 1, maxDepth) };
+    }
+  }
+  return { size: X.length };
+}
+function pathLength(x, node, depth) {
+  if (node.size !== undefined) return depth + cFactor(node.size);
+  // a value well outside everything this node saw in training is isolated immediately
+  const v = x[node.q], margin = 0.05 * (node.mx - node.mn);
+  if (v < node.mn - margin || v > node.mx + margin) return depth + 1;
+  return pathLength(x, x[node.q] < node.p ? node.left : node.right, depth + 1);
+}
+class IsolationForest {
+  constructor(nTrees = 100, sampleSize = 256) { this.nTrees = nTrees; this.sampleSize = sampleSize; }
+  fit(X) {
+    this.n = Math.min(this.sampleSize, X.length);
+    const maxDepth = Math.ceil(Math.log2(this.n));
+    this.trees = [];
+    for (let t = 0; t < this.nTrees; t++) {
+      const sample = []; for (let i = 0; i < this.n; i++) sample.push(X[Math.floor(Math.random() * X.length)]);
+      this.trees.push(buildTree(sample, 0, maxDepth));
+    }
+    this.cn = cFactor(this.n);
+  }
+  score(x) { // 0..1, higher = more anomalous (~0.5 normal, >0.6 anomaly)
+    let s = 0; for (const t of this.trees) s += pathLength(x, t, 0);
+    return Math.pow(2, -(s / this.trees.length) / this.cn);
+  }
+}
+const forest = new IsolationForest(100, 256);
+let THRESH = 0.6, FEAT_SD = [1, 1, 1];
+
+function trainModel() {
+  const t0 = performance.now(), X = [], V = [];
+  for (const set of [X, V]) for (const def of DEVICE_DEFS) { const d = makeDevice(def); for (let i = 0; i < 420; i++) { stepPhysics(d); if (i >= 20) set.push(features(d)); } }
+  forest.fit(X);
+  // threshold = 99.5th percentile of scores on a held-out set of normal readings
+  const scores = V.map(x => forest.score(x)).sort((a, b) => a - b);
+  THRESH = scores[Math.floor(scores.length * 0.995)];
+  FEAT_SD = [0, 1, 2].map(k => { const m = X.reduce((s, x) => s + x[k], 0) / X.length; return Math.sqrt(X.reduce((s, x) => s + (x[k] - m) ** 2, 0) / X.length); });
+  const ms = performance.now() - t0;
+  const m = evaluateModel();
+  $('modelInfo').innerHTML = `Trained (unsupervised) on <b>${X.length}</b> normal readings · 100 trees · features: [ΔT from setpoint, Δhumidity, rate of change] · threshold <b>${THRESH.toFixed(3)}</b> · ${ms.toFixed(0)} ms<br>
+  Test on ${m.n} readings with injected faults: accuracy <b>${m.acc}%</b> · precision <b>${m.prec}%</b> · recall <b>${m.rec}%</b> · F1 <b>${m.f1}%</b>`;
+}
+function evaluateModel() {
+  let tp = 0, fp = 0, tn = 0, fn = 0;
+  for (const def of DEVICE_DEFS) for (let ep = 0; ep < 3; ep++) {
+    const d = makeDevice(def);
+    for (const [kind, len] of [['n', 40], ['f', 25], ['n', 40], ['door', 8], ['n', 40]]) {
+      if (kind === 'f') d.faultTicks = len;
+      if (kind === 'door') d.doorTicks = len;
+      for (let k = 0; k < len; k++) {
+        const active = d.faultTicks > 0 || d.doorTicks > 0;
+        stepPhysics(d);
+        const truth = active || Math.abs(d.temp - d.setpoint) > 1.5 || Math.abs(d.hum - d.humBase) > 8;
+        const pred = forest.score(features(d)) > THRESH;
+        if (truth && pred) tp++; else if (!truth && pred) fp++; else if (truth) fn++; else tn++;
+      }
+    }
+  }
+  const pct = v => (100 * v).toFixed(1);
+  const prec = tp / (tp + fp || 1), rec = tp / (tp + fn || 1);
+  return { n: tp + fp + tn + fn, acc: pct((tp + tn) / (tp + fp + tn + fn)), prec: pct(prec), rec: pct(rec), f1: pct(2 * prec * rec / (prec + rec || 1)) };
+}
+function explain(x) {
+  const z = x.map((v, i) => Math.abs(v) / FEAT_SD[i]);
+  const k = z.indexOf(Math.max(...z)), sg = v => (v > 0 ? '+' : '');
+  if (k === 0) return `temperature ${sg(x[0])}${x[0].toFixed(1)}°C away from setpoint`;
+  if (k === 1) return `humidity ${sg(x[1])}${x[1].toFixed(0)}% from normal (door open?)`;
+  return `temperature changing fast (${sg(x[2])}${x[2].toFixed(2)}°C/s)`;
+}
+function forecast(d) { // linear regression on last 10 readings
+  const h = d.history.slice(-10); if (h.length < 5) return null;
+  const n = h.length; let sx = 0, sy = 0, sxy = 0, sxx = 0;
+  h.forEach((p, i) => { sx += i; sy += p.temp; sxy += i * p.temp; sxx += i * i; });
+  const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+  const pred = b + m * (n - 1 + 15), last = d.temp;
+  let eta = null;
+  if (last >= d.min && last <= d.max) {
+    if (m > 0.05) eta = (d.max - last) / m;
+    if (m < -0.05) eta = (last - d.min) / -m;
+  }
+  return { pred, slope: m, eta };
+}
+function riskOf(d, f) {
+  const s = contract.shipments[d.id];
+  if (s.status === 'REJECTED') return 100;
+  const half = (d.max - d.min) / 2;
+  const dist = Math.abs((f ? f.pred : d.temp) - d.setpoint) / half;
+  const sig = 1 / (1 + Math.exp(-(d.score - THRESH) * 40));
+  let r = 0.55 * clamp(dist, 0, 1.2) / 1.2 + 0.45 * sig;
+  r = Math.max(r, s.violations / contract.MAX_VIOLATIONS * 0.9);
+  return Math.round(clamp(r, 0, 1) * 100);
+}
+
+// ======================= App state =======================
+let chain, contract, devices, tick = 0, alerts = 0, timer = null, selectedBlock = 0, validation = null;
+let tampered = [], originals = new Map(), lastEvVersion = -1;
+
+function logTo(id, text, cls, max = 40) {
+  const el = $(id), div = document.createElement('div');
+  div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`; if (cls) div.className = cls;
+  el.prepend(div); while (el.childNodes.length > max) el.lastChild.remove();
+}
+const aiLog = (t, c) => logTo('aiLog', t, c);
+const mqtt = (topic, payload) => logTo('mqttLog', `PUBLISH ${topic} ${JSON.stringify(payload)}`, null, 30);
+function chainMsg(html, color) { const el = $('chainMsg'); el.style.display = html ? 'block' : 'none'; el.innerHTML = html; el.style.borderColor = color || '#3b3366'; }
+
+function init() {
+  chain = new Blockchain(); contract = new ColdChainContract(chain);
+  devices = DEVICE_DEFS.map(makeDevice);
+  tick = 0; alerts = 0; tampered = []; originals.clear(); lastEvVersion = -1;
+  ['aiLog', 'mqttLog'].forEach(id => $(id).innerHTML = '');
+  chainMsg('');
+  buildDeviceCards();
+  devices.forEach(d => contract.registerShipment(d));
+  aiLog('Model loaded. Monitoring 3 shipments…', 'l-muted');
+  mineNow();
+  render();
+}
+
+function step() {
+  tick++;
+  devices.forEach(d => {
+    stepPhysics(d);
+    const x = features(d), score = forest.score(x), anom = score > THRESH;
+    d.score = score;
+    d.anomStreak = anom ? d.anomStreak + 1 : 0;
+    d.normStreak = anom ? 0 : d.normStreak + 1;
+    d.history.push({ temp: d.temp, score, anom }); if (d.history.length > 120) d.history.shift();
+    const reading = { device: d.id, seq: ++d.seq, ts: Date.now(), temp: +d.temp.toFixed(2), humidity: +d.hum.toFixed(1),
+      door: d.door, gps: [+d.lat.toFixed(4), +d.lng.toFixed(4)], aiScore: +score.toFixed(3) };
+    mqtt(`coldchain/${d.id}/telemetry`, reading);
+
+    if (d.anomStreak === 3 && !d.flagged) { // 3 anomalous readings in a row → raise alert
+      d.flagged = true; d.flagTick = tick; alerts++;
+      d.leadReported = d.temp < d.min || d.temp > d.max; // already breached → no early warning to claim
+      contract.flagAnomaly(d.id, reading.aiScore);
+      aiLog(`⚠ ${d.name}: ANOMALY (score ${score.toFixed(3)} > ${THRESH.toFixed(3)}) — ${explain(x)}`, 'l-warn');
+    } else if (d.flagged && d.normStreak >= 6) {
+      d.flagged = false; contract.clearRisk(d.id);
+      aiLog(`✓ ${d.name}: readings back to normal`, 'l-ok');
+    }
+    const { breach } = contract.logReading(reading);
+    if (breach && d.flagged && !d.leadReported) {
+      d.leadReported = true;
+      const lead = tick - d.flagTick;
+      if (lead > 0) aiLog(`⏱ EARLY WARNING: AI flagged ${d.name} ${lead} s before the first temperature-limit breach`, 'l-ok');
+    }
+  });
+  if (tick % BLOCK_EVERY === 0) mineNow();
+  render();
+}
+
+function mineNow() {
+  const b = chain.minePending();
+  if (b && !tampered.length) selectedBlock = b.index;
+  validation = chain.validate();
+  renderChain();
+}
+
+// ======================= User actions =======================
+function injectFault(i) {
+  const d = devices[i]; d.faultTicks = 25;
+  aiLog(`🔧 Fault injected: compressor/cooling failure on ${d.name}`, 'l-muted');
+}
+function openDoor(i) {
+  const d = devices[i]; d.doorTicks = 8;
+  aiLog(`🚪 Door opened on ${d.name} for 8 s`, 'l-muted');
+}
+const isBreach = t => { const d = defOf(t.device); return t.temp < d.min || t.temp > d.max; };
+function tamper() {
+  const cands = chain.chain.filter(b => b.index > 0 && b.index < chain.chain.length - 1 && !tampered.includes(b.index) && b.txs.some(t => t.type === 'READING'));
+  if (!cands.length) { alert('Wait a few seconds for more blocks to be mined first.'); return; }
+  const b = cands.slice().reverse().find(b => b.txs.some(t => t.type === 'READING' && isBreach(t))) || cands[cands.length - 1];
+  const tx = b.txs.find(t => t.type === 'READING' && isBreach(t)) || b.txs.find(t => t.type === 'READING');
+  originals.set(b.index, JSON.stringify(b));
+  const old = tx.temp; tx.temp = +(defOf(tx.device).setpoint + 0.3).toFixed(2);
+  tampered.push(b.index); selectedBlock = b.index;
+  validation = chain.validate(); renderChain();
+  chainMsg(`🕵 <b>Attack:</b> someone edited <b>${tx.device}</b> reading #${tx.seq} inside <b>Block #${b.index}</b>, changing ${old}°C → <b>${tx.temp}°C</b> to hide evidence.
+    Result: the block's Merkle root no longer matches its data, so the hash check fails — <span class="red">tampering detected instantly</span>.`, '#7f1d1d');
+}
+function remine() {
+  if (!tampered.length) { alert('Click "Tamper with a reading" first.'); return; }
+  const idx = tampered[tampered.length - 1], b = chain.chain[idx];
+  b.merkleRoot = merkleRoot(b.txs);
+  const { nonce, hash } = proofOfWork(b.index, b.timestamp, b.merkleRoot, b.prevHash);
+  b.nonce = nonce; b.hash = hash;
+  validation = chain.validate(); renderChain();
+  const nxt = idx + 1 < chain.chain.length ? `Block #${idx + 1}` : 'the next block';
+  chainMsg(`⛏ <b>Smarter attack:</b> the attacker recalculated the Merkle root and re-mined Block #${idx} (new hash <code>${short(hash)}</code>).
+    But <b>${nxt}</b> still stores the <i>old</i> hash in its prevHash field → the link is broken. To succeed they would have to re-mine
+    <b>every</b> later block faster than the whole honest network (51% attack) — practically impossible.`, '#7f1d1d');
+}
+function undo() {
+  if (!originals.size) { alert('Nothing to undo.'); return; }
+  for (const [i, s] of originals) chain.chain[i] = JSON.parse(s);
+  originals.clear(); tampered = [];
+  validation = chain.validate(); renderChain();
+  chainMsg('✅ Original blocks restored from honest nodes\' copies of the ledger. Chain is valid again.', '#14532d');
+}
+function selectBlock(i) { selectedBlock = i; renderChain(); }
+
+// ======================= Rendering =======================
+function buildDeviceCards() {
+  $('devices').innerHTML = devices.map((d, i) => `
+  <div class="dev" id="dev-${i}">
+    <div class="top"><div><div class="name">${d.name}</div><div class="meta">${d.id} · ${d.product} · ${d.route}</div></div><span class="badge" id="st-${i}"></span></div>
+    <div class="readings"><span class="temp" id="t-${i}"></span><span class="small">Humidity <b id="h-${i}"></b></span><span class="small">Door <b id="dr-${i}"></b></span></div>
+    <div class="small" id="g-${i}"></div>
+    <canvas id="c-${i}"></canvas>
+    <div class="small" style="margin-top:4px">Safe range ${d.min}°C to ${d.max}°C (green band) · red dots = AI anomaly</div>
+    <div class="btns"><button class="danger" onclick="injectFault(${i})">Simulate cooling failure</button><button onclick="openDoor(${i})">Open door</button></div>
+  </div>`).join('');
+}
+function drawChart(canvas, d) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const pts = d.history.slice(-60);
+  let lo = d.min - 3, hi = d.max + 3; pts.forEach(p => { lo = Math.min(lo, p.temp - 1); hi = Math.max(hi, p.temp + 1); });
+  const Y = v => h - 6 - (v - lo) / (hi - lo) * (h - 12), X = i => 30 + i * (w - 36) / 59;
+  ctx.fillStyle = 'rgba(34,197,94,0.10)'; ctx.fillRect(30, Y(d.max), w - 30, Y(d.min) - Y(d.max));
+  ctx.strokeStyle = 'rgba(34,197,94,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  [d.min, d.max].forEach(v => { ctx.beginPath(); ctx.moveTo(30, Y(v)); ctx.lineTo(w, Y(v)); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.fillStyle = '#94a3b8'; ctx.font = '10px Segoe UI';
+  ctx.fillText(d.max + '°', 2, Y(d.max) + 3); ctx.fillText(d.min + '°', 2, Y(d.min) + 3);
+  if (pts.length < 2) return;
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p.temp)) : ctx.moveTo(X(i), Y(p.temp))); ctx.stroke();
+  ctx.fillStyle = '#ef4444';
+  pts.forEach((p, i) => { if (p.anom) { ctx.beginPath(); ctx.arc(X(i), Y(p.temp), 3, 0, 7); ctx.fill(); } });
+}
+function render() {
+  $('kRead').textContent = devices.reduce((s, d) => s + d.seq, 0);
+  $('kBlocks').textContent = chain.chain.length;
+  $('kPending').textContent = chain.pending.length;
+  $('kAlerts').textContent = alerts;
+  $('kViol').textContent = Object.values(contract.shipments).reduce((s, x) => s + x.violations, 0);
+
+  devices.forEach((d, i) => {
+    const s = contract.shipments[d.id], out = d.temp < d.min || d.temp > d.max;
+    $('t-' + i).textContent = d.temp.toFixed(1) + '°C';
+    $('t-' + i).className = 'temp ' + (out ? 'red' : d.flagged ? 'amber' : '');
+    $('h-' + i).textContent = d.hum.toFixed(0) + '%';
+    $('dr-' + i).textContent = d.door ? 'OPEN' : 'closed'; $('dr-' + i).className = d.door ? 'amber' : '';
+    $('g-' + i).textContent = `GPS ${d.lat.toFixed(4)}, ${d.lng.toFixed(4)} · msg #${d.seq}`;
+    $('st-' + i).textContent = s.status.replace('_', ' '); $('st-' + i).className = 'badge b-' + s.status;
+    $('dev-' + i).classList.toggle('alert', d.flagged || s.status === 'REJECTED');
+    drawChart($('c-' + i), d);
+  });
+
+  const toPct = v => clamp((v - 0.3) / 0.65, 0, 1) * 100;
+  $('aiBody').innerHTML = devices.map(d => {
+    const f = forecast(d), r = riskOf(d, f), out = d.temp < d.min || d.temp > d.max;
+    const col = d.score > THRESH ? 'var(--red)' : d.score > THRESH - 0.05 ? 'var(--amber)' : 'var(--green)';
+    const verdict = d.flagged ? '<b class="red">ANOMALY</b>' : d.score > THRESH ? '<span class="amber">Suspicious</span>' : '<span class="green">Normal</span>';
+    let fc = f ? `${f.pred.toFixed(1)}°C` : '…';
+    if (out) fc += '<br><span class="red">limit breached</span>';
+    else if (f && f.eta !== null && f.eta <= 30) fc += `<br><span class="amber">breach in ~${Math.ceil(f.eta)} s</span>`;
+    const rc = r < 30 ? 'green' : r < 60 ? 'amber' : 'red';
+    return `<tr><td>${d.id}</td><td><span class="bar"><i style="width:${toPct(d.score)}%;background:${col}"></i><b style="left:${toPct(THRESH)}%"></b></span>${d.score.toFixed(3)}</td>
+      <td>${verdict}</td><td>${fc}</td><td><b class="${rc}">${r}%</b></td></tr>`;
+  }).join('');
+
+  $('scBody').innerHTML = Object.values(contract.shipments).map(s =>
+    `<tr><td>${s.id}</td><td>${s.product}</td><td>${s.min}°C … ${s.max}°C</td><td>${s.violations} / ${contract.MAX_VIOLATIONS}</td><td><span class="badge b-${s.status}">${s.status.replace('_', ' ')}</span></td></tr>`).join('');
+
+  if (contract.version !== lastEvVersion) {
+    lastEvVersion = contract.version;
+    $('evLog').innerHTML = contract.events.map(e => {
+      const { type, event, ts, ...rest } = e;
+      return `<div class="ev-${event}">[${fmtTime(ts)}] emit ${event}(${Object.entries(rest).map(([k, v]) => `${k}: ${v}`).join(', ')})</div>`;
+    }).join('');
+  }
+}
+function renderChain() {
+  const v = validation, el = $('chain');
+  el.innerHTML = chain.chain.slice(-30).map(b => {
+    const r = v.results[b.index], icon = r.status === 'valid' ? '✓' : r.status === 'invalid' ? '✗' : '!';
+    return `<div class="block ${r.status === 'valid' ? '' : r.status} ${b.index === selectedBlock ? 'sel' : ''}" onclick="selectBlock(${b.index})">
+      <div class="h"><span>Block #${b.index}</span><span>${icon}</span></div>
+      <div>${fmtTime(b.timestamp)} · ${b.txs.length} tx</div>
+      <div>nonce <code>${b.nonce}</code></div>
+      <div>prev <code>${short(b.prevHash)}</code></div>
+      <div>hash <code>${short(b.hash)}</code></div>
+      <div>merkle <code>${short(b.merkleRoot)}</code></div></div>`;
+  }).join('');
+  const sel = el.querySelector('.sel');
+  if (sel) el.scrollLeft = sel.offsetLeft - el.clientWidth / 2 + sel.offsetWidth / 2;
+
+  const pill = $('chainPill');
+  if (v.valid) { pill.className = 'pill ok'; pill.textContent = `Chain VALID ✓ (${chain.chain.length} blocks)`; }
+  else { pill.className = 'pill bad'; pill.textContent = `TAMPERING DETECTED at Block #${v.firstBad}`; }
+
+  const b = chain.chain[selectedBlock] || chain.chain[chain.chain.length - 1], r = v.results[b.index];
+  const statusTxt = r.status === 'valid' ? '<span class="green">VALID ✓</span>' : r.status === 'invalid' ? '<span class="red">INVALID ✗</span>' : '<span class="amber">UNTRUSTED (chain broken before this block)</span>';
+  const txRows = b.txs.slice(0, 60).map(t => {
+    let who = t.device || t.shipment || '—', data;
+    if (t.type === 'READING') data = `T=${t.temp}°C · H=${t.humidity}% · door=${t.door ? 'open' : 'closed'} · AI=${t.aiScore}`;
+    else if (t.type === 'EVENT') { const { type, event, ts, shipment, ...rest } = t; data = `<b>${event}</b> ${Object.entries(rest).map(([k, v]) => `${k}=${v}`).join(' ')}`; }
+    else data = t.msg;
+    const bad = t.type === 'READING' && tampered.includes(b.index) && originals.has(b.index) && JSON.parse(originals.get(b.index)).txs.some(o => o.seq === t.seq && o.device === t.device && o.temp !== t.temp);
+    return `<tr${bad ? ' style="background:#3a1418"' : ''}><td>${t.type}</td><td>${who}</td><td>${data}${bad ? ' <b class="red">← EDITED</b>' : ''}</td><td><code>${sha256(JSON.stringify(t)).slice(0, 10)}</code></td></tr>`;
+  }).join('');
+  $('detail').innerHTML = `
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><b>Block #${b.index} details</b><span>Status: ${statusTxt}</span></div>
+    ${r.reasons.length ? `<div class="red" style="margin:6px 0">${r.reasons.map(x => '• ' + x).join('<br>')}</div>` : ''}
+    <div class="kv" style="margin-top:6px">
+      <span>Timestamp</span><span>${new Date(b.timestamp).toLocaleString()}</span>
+      <span>Previous hash</span><span>${b.prevHash}</span>
+      <span>Merkle root</span><span>${b.merkleRoot}</span>
+      <span>Nonce</span><span>${b.nonce} (${b.nonce + 1} hashes tried, ${b.mineMs.toFixed(0)} ms)</span>
+      <span>Stored hash</span><span>${b.hash}</span>
+      ${r.recomputed !== b.hash ? `<span>Recomputed hash</span><span class="red">${r.recomputed}</span>` : ''}
+    </div>
+    <div class="txscroll"><table><thead><tr><th>Type</th><th>Device</th><th>Data</th><th>Tx hash</th></tr></thead><tbody>${txRows}</tbody></table></div>`;
+}
+
+// ======================= Wiring =======================
+function start() { timer = setInterval(step, TICK_MS); $('btnPause').textContent = 'Pause'; }
+function stop() { clearInterval(timer); timer = null; $('btnPause').textContent = 'Resume'; }
+$('btnPause').onclick = () => timer ? stop() : start();
+$('btnReset').onclick = () => { init(); };
+$('btnMine').onclick = () => { mineNow(); render(); };
+$('btnValidate').onclick = () => {
+  validation = chain.validate(); renderChain();
+  chainMsg(validation.valid
+    ? `✅ Validation passed: all ${chain.chain.length} blocks re-hashed — every Merkle root, hash, proof-of-work and prevHash link is correct.`
+    : `❌ Validation failed at Block #${validation.firstBad}: ${validation.results[validation.firstBad].reasons.join('; ')}.`,
+    validation.valid ? '#14532d' : '#7f1d1d');
+};
+$('btnTamper').onclick = tamper;
+$('btnRemine').onclick = remine;
+$('btnUndo').onclick = undo;
+
+if (sha256('abc') !== 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') alert('SHA-256 self-test failed');
+trainModel();
+init();
+start();
+</script>
+</body>
+</html>

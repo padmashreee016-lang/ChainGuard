@@ -1,0 +1,35 @@
+ChainGuard - AI and IoT Enabled Cold-Chain Monitoring on Blockchain
+Submitted by: Padmashree, 20241CIT0120, 5CIT-02
+
+SHORT DESCRIPTION
+ChainGuard is a cold-chain monitoring system that uses IoT sensors, AI anomaly
+detection and a blockchain smart contract to keep vaccines, medicines and frozen
+food safe during transport, with a temperature record nobody can tamper with.
+
+DESCRIPTION
+ChainGuard monitors temperature-sensitive shipments such as vaccines, medicines
+and frozen food. IoT sensor nodes in each truck send temperature, humidity, door
+state and GPS data every second over MQTT. An Isolation Forest AI model scores
+every reading and raises an alert before the safe temperature limit is crossed.
+Every reading and alert is stored on a blockchain ledger secured by SHA-256
+hashing, Merkle roots and proof-of-work, so any attempt to edit the history is
+detected immediately. A Solidity smart contract counts temperature breaches and
+rejects a shipment automatically after five breaches, with no human involved.
+In testing, the system reached about 96% detection accuracy and warned about
+3 seconds before the limit was crossed.
+
+TECHNOLOGIES USED
+- IoT: simulated ESP32 + DHT22 sensor nodes, MQTT
+- AI: Isolation Forest anomaly detection, linear regression forecast
+- Blockchain: SHA-256, Merkle tree, proof-of-work
+- Smart contract: Solidity (ColdChain.sol)
+- Web: HTML, CSS, JavaScript
+
+CONTENTS OF THIS ZIP
+- ChainGuard/index.html          The working demo. Double-click to open in a browser.
+- ChainGuard/ColdChain.sol       The Solidity smart contract
+- ChainGuard/README.md           How to run, demo steps, viva questions
+- ChainGuard/DESCRIPTION.txt     This file
+- ChainGuard/screenshots/        Screenshots of the demo
+- ChainGuard_Presentation.pptx   Presentation slides
+- ChainGuard_Report.docx         Project report
